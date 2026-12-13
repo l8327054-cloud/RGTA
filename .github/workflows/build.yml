@@ -9,19 +9,17 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
-      - name: Create package.json
+      - name: Setup project
+        shell: pwsh
         run: |
-          npm init -y
+          Set-Content -Path package.json -Value '{"name":"r-gta","version":"1.0.0","main":"main.js"}'
+          Set-Content -Path main.js -Value "const { app, BrowserWindow } = require('electron'); app.whenReady().then(() => { const win = new BrowserWindow({ width: 1280, height: 720, autoHideMenuBar: true }); win.loadFile('index.html'); });"
           npm install electron electron-packager --save-dev
-      - name: Create main.js
-        run: |
-          echo const { app, BrowserWindow } = require('electron'); > main.js
-          echo app.whenReady().then(() => { const win = new BrowserWindow({ width: 1280, height: 720, autoHideMenuBar: true }); win.loadFile('index.html'); }); >> main.js
       - name: Build EXE
+        shell: pwsh
         run: npx electron-packager . "R-GTA" --platform=win32 --arch=x64 --out=dist --overwrite
       - name: Upload EXE
         uses: actions/upload-artifact@v4
         with:
           name: R-GTA-Windows-EXE
           path: dist/R-GTA-win32-x64
-
