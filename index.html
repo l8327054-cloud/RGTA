@@ -15,7 +15,7 @@
       position: fixed; inset: 0; z-index: 9999;
       background: radial-gradient(circle at center, #1b2436 0%, #07090f 100%);
       display: flex; flex-direction: column; align-items: center; justify-content: center;
-      transition: opacity 0.5s ease;
+      transition: opacity 0.4s ease;
     }
     .splash-logo {
       font-size: clamp(54px, 10vw, 110px); font-weight: 900; letter-spacing: 6px;
@@ -25,13 +25,14 @@
     }
     .splash-sub { font-size: 15px; color: #94a3b8; letter-spacing: 3px; text-transform: uppercase; margin-bottom: 30px; }
     .loader-bar { width: 280px; height: 8px; background: rgba(255,255,255,0.12); border-radius: 99px; overflow: hidden; margin-bottom: 28px; }
-    .loader-fill { width: 100%; height: 100%; background: linear-gradient(90deg, #38bdf8, #f59e0b); animation: loadAnim 1.2s ease-out forwards; }
+    .loader-fill { width: 100%; height: 100%; background: linear-gradient(90deg, #38bdf8, #f59e0b); animation: loadAnim 1s ease-out forwards; }
     @keyframes loadAnim { from { width: 0%; } to { width: 100%; } }
     #start-btn {
-      padding: 15px 46px; font-size: 20px; font-weight: 800; letter-spacing: 2px;
+      padding: 16px 48px; font-size: 20px; font-weight: 800; letter-spacing: 2px;
       color: #0b0e14; background: linear-gradient(135deg, #38bdf8, #22c55e);
-      border: none; border-radius: 14px; cursor: pointer;
+      border: none; border-radius: 14px; cursor: pointer; position: relative; z-index: 10000;
     }
+    #start-btn:hover { transform: scale(1.05); }
 
     #crosshair {
       position: absolute; top: 50%; left: 50%; width: 18px; height: 18px;
@@ -128,7 +129,7 @@
     <div class="splash-logo">R GTA</div>
     <div class="splash-sub">Остров • Свободный мир • ПК и Телефон</div>
     <div class="loader-bar"><div class="loader-fill"></div></div>
-    <button id="start-btn">ИГРАТЬ</button>
+    <button id="start-btn" onclick="startGame()">ИГРАТЬ</button>
   </div>
 
   <div id="game-container">
@@ -182,6 +183,3 @@
     <div id="settings-modal" class="modal">
       <div class="modal-header"><span>⚙️ Настройки</span><button class="close-modal" onclick="toggleModal('settings-modal')">✕</button></div>
       <div class="modal-item"><span>Вид камеры</span><button id="fp-btn" onclick="toggleFirstPerson()">3-е лицо</button></div>
-
-
-
