@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>GTA 3D: Остров Рублей</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #87ceeb; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+  #game-container { position: relative; width: 100vw; height: 100vh; overflow: hidden; }
+  canvas { display: block; width: 100%; height: 100%; }
+
+  /* Прицел-плюсик */
+  #crosshair {
+    position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+    width: 18px; height: 18px; pointer-events: none; z-index: 10;
+  }
+  #crosshair::before, #crosshair::after {
+    content: ''; position: absolute; background: rgba(255, 255, 255, 0.9);
+    box-shadow: 0 0 3px #000;
+  }
+  #crosshair::before { top: 8px; left: 0; width: 18px; height: 2px; }
+  #crosshair::after { left: 8px; top: 0; width: 2px; height: 18px; }
+
+  /* Верхний компактный HUD */
+  #top-hud {
+    position: absolute; top: 10px; left: 10px; right: 10px;
+    display: flex; justify-content: space-between; align-items: flex-start;
+    pointer-events: none; z-index: 20;
+  }
+  .hud-group { display: flex; gap: 8px; align-items: center; pointer-events: auto; flex-wrap: wrap; }
+  .stat-pill {
+    background: rgba(15, 20, 30, 0.72); color: #fff; padding: 6px 12px;
+    border-radius: 10px; font-size: 13px; font-weight: 700;
+    border: 1px solid rgba(255,255,255,0.15); backdrop-filter: blur(4px);
+    display: flex; align-items: center; gap: 6px;
+  }
+  .bar-wrap { width: 70px; height: 8px; background: rgba(255,255,255,0.2); border-radius: 4px; overflow: hidden; }
+  .bar-hp { height: 100%; background: #ef4444; width: 100%; transition: width 0.15s; }
+  .bar-arm { height: 100%; background: #3b82f6; width: 100%; transition: width 0.15s; }
+  .money-text { color: #4ade80; font-size: 14px; }
+  .stars { color: #facc15; letter-spacing: 2px; font-size: 15px; }
+
+  .icon-btn {
+    background: rgba(15, 20, 30, 0.78); color: #fff; border: 1px solid rgba(255,255,255,0.2);
+    border-radius: 10px; padding: 7px 11px; font-size: 13px; font-weight: 600; cursor: pointer;
+    backdrop-filter: blur(4px); transition: 0.15s;
+  }
+  .icon-btn:hover { background: rgba(40, 50, 70, 0.9); }
+
+  /* Мини-карта + настройки */
+  #minimap-box {
+    position: relative; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; pointer-events: auto;
+  }
+  #minimap {
+    width: 115px; height: 115px; border-radius: 50%;
+    border: 3px solid rgba(255,255,255,0.75); background: #1e3a5f;
+    box-shadow: 0 4px 14px rgba(0,0,0,0.45);
+  }
+  .mini-controls { display: flex; gap: 5px; }
+
+  /* Подсказка взаимодействия */
+  #interact-prompt {
+    position: absolute; top: 22%; left: 50%; transform: translateX(-50%);
+    background: rgba(15, 23, 42, 0.85); color: #facc15; padding: 8px 16px;
+    border-radius: 12px; font-weight: 700; font-size: 14px; border: 1px solid #facc15;
+    display: none; z-index: 25; cursor: pointer;
+  }
+
+  /* Уведомления */
+  #toast {
+    position: absolute; top: 14%; left: 50%; transform: translateX(-50%);
+    background: rgba(0,0,0,0.78); color: #fff; padding: 7px 16px; border-radius: 20px;
+    font-size: 13px; font-weight: 600; opacity: 0; transition: opacity 0.25s; pointer-events: none; z-index: 30;
+  }
+
+  /* Спидометр в транспорте */
+  #speedo {
+    position: absolute; bottom: 130px; right: 16px;
+    background: rgba(15, 20, 30, 0.78); color: #38bdf8; padding: 8px 14px;
+    border-radius: 12px; font-weight: 800; font-size: 15px; display: none; z-index: 15;
+    border: 1px solid rgba(56, 189, 248, 0.4);
+  }
+
+  /* Мобильное управление */
+  #mobile-controls {
+    position: absolute; bottom: 14px; left: 14px; right: 14px;
+    display: flex; justify-content: space-between; align-items: flex-end;
+    pointer-events: none; z-index: 20;
+  }
+  #joystick-zone {
+    width: 120px; height: 120px; border-radius: 50%;
+    background: rgba(255,255,255,0.14); border: 2px solid rgba(255,255,255,0.35);
+    position: relative; pointer-events: auto; touch-action: none;
+  }
+  #joystick-knob {
+    width: 48px; height: 48px; border-radius: 50%;
+    background: rgba(255,255,255,0.75); position: absolute;
+    top: 34px; left: 34px; pointer-events: none;
+  }
+  .action-pad {
+    display: grid; grid-template-columns: repeat(3, 56px); gap: 8px; pointer-events: auto;
+  }
+  .act-btn {
+    width: 56px; height: 56px; border-radius: 50%; border: 2px solid rgba(255,255,255,0.4);
+    background: rgba(15, 23, 42, 0.75); color: #fff; font-weight: 700; font-size: 11px;
+    display: flex; align-items: center; justify-content: center; text-align: center;
+    cursor: pointer; touch-action: none;
+  }
+  .act-btn:active { transform: scale(0.92); background: rgba(59, 130, 246, 0.8); }
+  .act-fire { background: rgba(220, 38, 38, 0.8); width: 64px; height: 64px; font-size: 13px; }
+
+  /* Модальные окна */
+  .modal {
+    position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+    width: min(92vw, 440px); max-height: 82vh; overflow-y: auto;
+    background: rgba(15, 23, 42, 0.95); color: #fff; padding: 18px;
+    border-radius: 16px; border: 1px solid rgba(255,255,255,0.2);
+    box-shadow: 0 12px 32px rgba(0,0,0,0.65); display: none; z-index: 50;
+  }
+  .modal h2 { font-size: 18px; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center; }
+  .close-modal { background: #ef4444; border: none; color: #fff; border-radius: 8px; padding: 4px 10px; cursor: pointer; font-weight: 700; }
+  .menu-row { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-bottom: 1px solid rgba(255,255,255,0.1); gap: 10px; font-size: 13px; }
+  .buy-btn {
+    background: #16a34a; color: #fff; border: none; padding: 6px 12px;
+    border-radius: 8px; font-weight: 700; cursor: pointer; font-size: 12px;
+  }
+  .buy-btn:hover { background: #15803d; }
+  .spawn-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+  input[type="range"] { accent-color: #3b82f6; }
+</style>
+</head>
+<body oncontextmenu="return false;">
+<div id="game-container">
+  <div id="crosshair"></div>
+  <div id="toast"></div>
+  <div id="interact-prompt" onclick="handleInteract()">Нажмите [E] / Тап для действия</div>
+  <div id="speedo">0 км/ч | Нитро: [Shift]</div>
+
+  <!-- Верхний HUD -->
+  <div id="top-hud">
+    <div class="hud-group">
+      <div class="stat-pill">❤️ <div class="bar-wrap"><div class="bar-hp" id="hp-bar"></div></div> <span id="hp-val">100</span></div>
+      <div class="stat-pill">🛡️ <div class="bar-wrap"><div class="bar-arm" id="arm-bar"></div></div> <span id="arm-val">100</span></div>
+      <div class="stat-pill money-text">₽ <span id="money-val">50000</span></div>
+      <div class="stat-pill">🔫 <span id="weapon-name">Кулаки</span> (<span id="ammo-val">∞</span>)</div>
+      <div class="stat-pill stars" id="wanted-stars">☆☆☆☆☆</div>
+      <button class="icon-btn" onclick="toggleModal('help-modal')" title="Подсказка управления">💡</button>
+      <button class="icon-btn" onclick="toggleFullscreen()" title="На весь экран">⛶</button>
+      <button class="icon-btn" onclick="toggleModal('director-modal')">🎬 Режиссёр</button>
+    </div>
+
+    <div id="minimap-box">
+      <canvas id="minimap" width="115" height="115"></canvas>
+      <div class="mini-controls">
+        <button class="icon-btn" onclick="toggleModal('settings-modal')">⚙️ Настройки</button>
+        <button class="icon-btn" onclick="startStreetRace()">🏁 Гонка</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Мобильное управление -->
+  <div id="mobile-controls">
+    <div id="joystick-zone"><div id="joystick-knob"></div></div>
+    <div class="action-pad">
+      <button class="act-btn" onclick="cycleWeapon()">🔄 Оружие</button>
+      <button class="act-btn" onclick="playerJump()">⬆️ Прыжок</button>
+      <button class="act-btn" onclick="toggleVehicle()">🚗 Авто/Вертолёт</button>
+      <button class="act-btn" onmousedown="setThrottle(1)" onmouseup="setThrottle(0)" ontouchstart="setThrottle(1)" ontouchend="setThrottle(0)">⏩ Газ/Вверх</button>
+      <button class="act-btn" onmousedown="setThrottle(-1)" onmouseup="setThrottle(0)" ontouchstart="setThrottle(-1)" ontouchend="setThrottle(0)">⏪ Тормоз/Вниз</button>
+      <button class="act-btn act-fire" id="btn-fire">🔥 ОГОНЬ</button>
+    </div>
+  </div>
+
+  <!-- Настройки -->
+  <div class="modal" id="settings-modal">
+    <h2>⚙️ Настройки <button class="close-modal" onclick="toggleModal('settings-modal')">✕</button></h2>
+    <div class="menu-row">
+      <span>Управление:</span>
+      <button class="buy-btn" id="ctrl-mode-btn" onclick="switchControlMode()">Режим: ПК (Клавиатура+Мышь)</button>
+    </div>
+    <div class="menu-row">
+      <span>Вид камеры:</span>
+      <button class="buy-btn" id="cam-view-btn" onclick="switchCameraView()">Вид от 3-го лица</button>
+    </div>
+    <div class="menu-row">
+      <span>Обзор вверх/вниз:</span>
+      <button class="buy-btn" id="vert-look-btn" onclick="toggleVertLook()">Включён</button>
+    </div>
+    <div class="menu-row">
+      <span>Чувствительность мыши:</span>
+      <input type="range" min="1" max="10" value="4" oninput="mouseSens = this.value * 0.0012" />
+    </div>
+  </div>
+
+  <!-- Подсказка (Лампочка) -->
+  <div class="modal" id="help-modal">
+    <h2>💡 Управление в игре <button class="close-modal" onclick="toggleModal('help-modal')">✕</button></h2>
+    <div class="menu-row"><b>W A S D / Стрелки</b><span>Ходьба / Езда / Полёт</span></div>
+    <div class="menu-row"><b>Правая кнопка мыши (ПКМ)</b><span>Поворот камеры (вверх/вниз/вбок)</span></div>
+    <div class="menu-row"><b>Левая кнопка мыши (ЛКМ)</b><span>Удар / Выстрел (очередь на автоматах)</span></div>
